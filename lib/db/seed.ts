@@ -1,25 +1,23 @@
 import fs from "node:fs";
-import path from "node:path";
 import type Database from "better-sqlite3";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { agents, appMeta, requests } from "@/lib/db/schema";
 import { seedDataSchema } from "@/lib/validation/request.schema";
+import defaultSeedData from "@/seed.json";
 
 const SEED_META_KEY = "initial_seed_completed";
 
 export function loadSeedFile(seedFilePath?: string) {
-  const resolvedPath = seedFilePath ?? path.resolve(process.cwd(), "seed.json");
-  const raw = fs.readFileSync(resolvedPath, "utf-8");
+  if (!seedFilePath) {
+    // Static import guarantees seed.json is bundled in serverless deployments (e.g. Vercel).
+    return seedDataSchema.parse(defaultSeedData);
+  }
+  const raw = fs.readFileSync(seedFilePath, "utf-8");
   const parsed: unknown = JSON.parse(raw);
   return seedDataSchema.parse(parsed);
 }
 
-/**
- * Seeds the database exactly once on initial setup.
- * Safe to invoke repeatedly or concurrently because it runs inside an immediate transaction
- * and guards with both a metadata flag and ON CONFLICT DO NOTHING.
- */
 export function seedDatabase(sqlite: Database.Database, seedFilePath?: string): boolean {
   const db = drizzle(sqlite);
 

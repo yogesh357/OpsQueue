@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import Database from "better-sqlite3";
 import { drizzle, type BetterSQLite3Database } from "drizzle-orm/better-sqlite3";
@@ -12,7 +13,11 @@ export interface DatabaseHandle {
   db: OpsDatabase;
 }
 
-const DEFAULT_DB_PATH = path.resolve(process.cwd(), "data", "ops-queue.db");
+// Vercel serverless filesystems are read-only except for os.tmpdir() (/tmp).
+// ponytail: /tmp is ephemeral on serverless; use a hosted DB (Turso/LibSQL or Postgres) for durable Vercel persistence.
+const DEFAULT_DB_PATH = process.env.VERCEL
+  ? path.join(os.tmpdir(), "ops-queue.db")
+  : path.resolve(process.cwd(), "data", "ops-queue.db");
 
 function ensureSchema(sqlite: Database.Database) {
   sqlite.exec(`
